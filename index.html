@@ -70,7 +70,7 @@
     <img src="icon.jpg" alt="">
     <div>
       <h1>文字起こしもじもじくん</h1>
-      <p>聞いた声を、そっと文字に。</p>
+      <p>聞いた声を、そっと文字に。（ver.3）</p>
     </div>
   </header>
 
@@ -138,6 +138,18 @@
 
 <script>
 const $ = id => document.getElementById(id);
+
+// 直した版が出たら読み込み直す（スマホに古い画面が残らないように）
+const VER = "3";
+async function checkVer(){
+  try{
+    const t = await (await fetch("index.html?t="+Date.now(), {cache:"no-store"})).text();
+    const m = t.match(/const VER = "(\d+)"/);
+    if(m && m[1] !== VER && !$("text").value.trim() && !location.search.includes("v="+m[1])) location.replace(location.pathname+"?v="+m[1]);
+  }catch(e){}
+}
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) checkVer(); });
+checkVer();
 const store = {
   get(k){ try{ return localStorage.getItem(k) || "" }catch(e){ return "" } },
   set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} }

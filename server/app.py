@@ -15,7 +15,7 @@ def cors(resp):
 
 @app.get("/")
 def health():
-    return "mojimoji ok"
+    return "mojimoji ok 2"
 
 
 @app.get("/audio")
@@ -27,8 +27,8 @@ def audio():
         return jsonify(error="リンクが正しくありません"), 400
     tmp = tempfile.mkdtemp()
     opts = {
-        # ffmpegを使わずに済むよう、音声だけのファイルをそのまま取る（無ければ動画ごと）
-        "format": "ba[ext=m4a]/ba/b[ext=mp4]/b",
+        # 音声だけのファイルはiPhoneで開けないことがあるので、小さい動画ごと取る（無ければ音声だけ）
+        "format": "w[ext=mp4]/b[ext=mp4]/ba[ext=m4a]/ba/b",
         "outtmpl": os.path.join(tmp, "a.%(ext)s"),
         "quiet": True,
         "noplaylist": True,

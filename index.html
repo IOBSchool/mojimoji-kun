@@ -249,8 +249,11 @@ async function toWav(file){
   const buf = await file.arrayBuffer();
   const AC = window.AudioContext || window.webkitAudioContext;
   const ctx = new AC();
-  const audio = await new Promise((ok,ng)=>ctx.decodeAudioData(buf, ok, ng));
-  ctx.close && ctx.close();
+  let audio;
+  try{
+    // iPhoneは音を開けない時に「null」を返すので、エラーに置き換える
+    audio = await new Promise((ok,ng)=>ctx.decodeAudioData(buf, ok, err=>ng(err || new Error("この端末では音を開けませんでした"))));
+  }finally{ ctx.close && ctx.close(); }
   const rate = 16000, len = Math.ceil(audio.duration*rate);
   const off = new OfflineAudioContext(1, len, rate);
   const src = off.createBufferSource(); src.buffer = audio; src.connect(off.destination); src.start();
@@ -279,10 +282,10 @@ async function transcribe(blob, st, mode, link){
     audio = r.blob; mime = "audio/wav";
     st.textContent = "✍️ 文字にしています…（" + Math.round(r.seconds) + "秒の音声）";
   }catch(e){
-    if(e.message.startsWith("10分")) throw e;
+    if(e && e.message && e.message.startsWith("10分")) throw e;
     // 音だけ取り出せない時は、元のファイルのまま送る（小さいファイルだけ）
     if(blob.size > 18*1024*1024) throw new Error("音を取り出せませんでした。短めの動画（1分くらい）で試してください");
-    audio = blob; mime = blob.type || "video/mp4";
+    audio = blob; mime = (blob.type || "video/mp4").replace(/^audio\/(mp4a-latm|x-m4a|m4a)$/, "audio/mp4");
     st.textContent = "✍️ 文字にしています…";
   }
   const body = JSON.stringify({contents:[{parts:[

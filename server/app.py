@@ -2,7 +2,13 @@
 import os, tempfile, glob, shutil, wave
 import av
 from flask import Flask, request, send_file, jsonify, after_this_request
+import time
 import yt_dlp
+try:
+    from yt_dlp.networking.impersonate import ImpersonateTarget
+    IMP = [ImpersonateTarget.from_str("safari-18.4:ios-18.4"), ImpersonateTarget.from_str("chrome")]
+except Exception:
+    IMP = []
 
 app = Flask(__name__)
 TOKEN = os.environ.get("TOKEN", "")
@@ -49,9 +55,9 @@ def health():
                 w.setframerate(44100)
                 w.writeframes(b"\x00" * 17640)
             to_wav(a, b)
-            return "mojimoji ok 3 wav"
+            return "mojimoji ok 4 wav imp%d" % len(IMP)
         except Exception as e:
-            return "mojimoji ok 3 convert-ng " + type(e).__name__
+            return "mojimoji ok 4 convert-ng " + type(e).__name__
 
 
 @app.get("/audio")
@@ -69,24 +75,41 @@ def audio():
         return resp
 
     error = "音声を取り出せませんでした"
-    # 小さい動画を先に試し、だめなら音声だけのファイルを試す
-    for n, fmt in enumerate(["w[ext=mp4]/b[ext=mp4]", "ba[ext=m4a]/ba/b"]):
-        opts = {
-            "format": fmt,
-            "outtmpl": os.path.join(tmp, "a%d.%%(ext)s" % n),
-            "quiet": True,
-            "noplaylist": True,
-            "max_filesize": 100 * 1024 * 1024,
-        }
-        try:
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                ydl.download([url])
-            files = glob.glob(os.path.join(tmp, "a%d.*" % n))
-            if not files:
-                continue
-            wav = os.path.join(tmp, "out%d.wav" % n)
-            to_wav(files[0], wav)
-            return send_file(wav, mimetype="audio/wav")
-        except Exception as e:
-            error = "音声を取り出せませんでした：" + str(e)[:200]
+    # インスタが「回数が多すぎる(429)」で断ったら、スマホやパソコンのブラウザのふりをして取り直す
+    tries = [None] + IMP
+    n = 0
+    for imp in tries:
+        limited = False
+        # 小さい動画を先に試し、だめなら音声だけのファイルを試す
+        for fmt in ["w[ext=mp4]/b[ext=mp4]", "ba[ext=m4a]/ba/b"]:
+            n += 1
+            opts = {
+                "format": fmt,
+                "outtmpl": os.path.join(tmp, "a%d.%%(ext)s" % n),
+                "quiet": True,
+                "noplaylist": True,
+                "max_filesize": 100 * 1024 * 1024,
+            }
+            if imp is not None:
+                opts["impersonate"] = imp
+            try:
+                with yt_dlp.YoutubeDL(opts) as ydl:
+                    ydl.download([url])
+                files = glob.glob(os.path.join(tmp, "a%d.*" % n))
+                if not files:
+                    continue
+                wav = os.path.join(tmp, "out%d.wav" % n)
+                to_wav(files[0], wav)
+                return send_file(wav, mimetype="audio/wav")
+            except Exception as e:
+                msg = str(e)
+                error = "音声を取り出せませんでした：" + msg[:200]
+                if "429" in msg or "Too Many" in msg:
+                    limited = True
+                    break  # 形式を変えても同じなので、取り方を変える
+        if not limited:
+            break
+        time.sleep(2)
+    if "429" in error or "Too Many" in error:
+        error = "LIMIT:" + error
     return jsonify(error=error), 502

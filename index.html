@@ -70,7 +70,7 @@
     <img src="icon.jpg" alt="">
     <div>
       <h1>文字起こしもじもじくん</h1>
-      <p>聞いた声を、そっと文字に。（ver.3）</p>
+      <p>聞いた声を、そっと文字に。（ver.4）</p>
     </div>
   </header>
 
@@ -140,7 +140,7 @@
 const $ = id => document.getElementById(id);
 
 // 直した版が出たら読み込み直す（スマホに古い画面が残らないように）
-const VER = "3";
+const VER = "4";
 async function checkVer(){
   try{
     const t = await (await fetch("index.html?t="+Date.now(), {cache:"no-store"})).text();
@@ -346,7 +346,10 @@ $("go").onclick = async ()=>{
     const res = await fetch(server + "/audio?token=" + encodeURIComponent(stoken) + "&url=" + encodeURIComponent(url));
     if(!res.ok){ const j = await res.json().catch(()=>({})); throw new Error(j.error || ("エラー " + res.status)); }
     await transcribe(await res.blob(), st, "リンク", url);
-  }catch(e){ st.textContent = "😢 うまくいきませんでした：" + e.message; }
+  }catch(e){
+    if(/^LIMIT:|429|Too Many/.test(e.message)) st.textContent = "😢 いまインスタが「取りに来る回数が多すぎる」と断っています（時間をおくと戻ることがあります）。急ぐときは、iPhoneの「画面収録」でリールを音つきで録って、上の「📁 ファイルから」で選んでください。";
+    else st.textContent = "😢 うまくいきませんでした：" + e.message;
+  }
   finally{ $("go").disabled = false; }
 };
 
